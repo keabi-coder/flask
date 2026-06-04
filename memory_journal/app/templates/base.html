@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Memory Journal{% endblock %}</title>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <style>
+        /* ========== DESIGN SYSTEM ========== */
+        :root {
+            --bg: #f5f3f0;
+            --surface: #ffffff;
+            --text: #1e1e2f;
+            --text-secondary: #5c5c6e;
+            --primary: #5b4ae0;
+            --primary-light: #eeecff;
+            --primary-hover: #4834c2;
+            --border: #e0dcd5;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 12px 24px rgba(0,0,0,0.08);
+            --radius: 16px;
+            --radius-sm: 10px;
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Layout */
+        .app-layout {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 64px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 1rem 0;
+            transition: width var(--transition);
+            overflow: hidden;
+            white-space: nowrap;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            z-index: 100;
+            box-shadow: var(--shadow-sm);
+        }
+        .sidebar.expanded {
+            width: 220px;
+        }
+        .sidebar-toggle {
+            background: none;
+            border: none;
+            padding: 0.75rem;
+            margin: 0 0.5rem 1rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition), color var(--transition);
+        }
+        .sidebar-toggle:hover {
+            background: var(--bg);
+            color: var(--text);
+        }
+        .sidebar nav {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            padding: 0 0.5rem;
+        }
+        .sidebar nav a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 0.75rem 12px;
+            border-radius: var(--radius-sm);
+            text-decoration: none;
+            color: var(--text-secondary);
+            font-weight: 500;
+            transition: background var(--transition), color var(--transition);
+        }
+        .sidebar nav a .icon {
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+        }
+        .sidebar nav a .label {
+            opacity: 0;
+            transition: opacity var(--transition);
+            display: none;
+        }
+        .sidebar.expanded nav a .label {
+            display: inline;
+            opacity: 1;
+        }
+        .sidebar nav a:hover {
+            background: var(--bg);
+            color: var(--text);
+        }
+        .sidebar nav a.active {
+            background: var(--primary-light);
+            color: var(--primary);
+            font-weight: 600;
+        }
+        .sidebar nav a.active svg {
+            stroke: var(--primary);
+        }
+        .sidebar nav a.new-memory {
+            background: var(--primary);
+            color: white;
+            margin-top: auto;
+        }
+        .sidebar nav a.new-memory:hover {
+            background: var(--primary-hover);
+        }
+        .sidebar nav a.new-memory svg {
+            stroke: white;
+        }
+
+        /* Main content */
+        .content {
+            flex: 1;
+            padding: 2rem;
+            max-width: 1200px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--surface);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow-md);
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            transition: transform var(--transition), box-shadow var(--transition);
+            border: 1px solid var(--border);
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-lg);
+        }
+        .stat-card {
+            text-align: center;
+            padding: 1.75rem 1.25rem;
+        }
+        .stat-card h3 {
+            font-size: 2.2rem;
+            margin-bottom: 0.25rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--primary), #7c6ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .stat-card p {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .meta {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            flex-wrap: wrap;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .badge .icon {
+            width: 14px;
+            height: 14px;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 0.6rem 1.2rem;
+            border-radius: var(--radius-sm);
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border: none;
+            background: var(--primary);
+            color: white;
+            transition: all var(--transition);
+            text-decoration: none;
+            box-shadow: 0 2px 6px rgba(91,74,224,0.2);
+        }
+        .btn:hover {
+            background: var(--primary-hover);
+            box-shadow: 0 4px 12px rgba(91,74,224,0.3);
+            transform: translateY(-1px);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text);
+            box-shadow: none;
+        }
+        .btn-outline:hover {
+            background: var(--bg);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            box-shadow: 0 2px 6px rgba(220,53,69,0.3);
+        }
+        .btn-danger:hover {
+            background: #c82333;
+        }
+        .btn-sm {
+            padding: 0.35rem 0.8rem;
+            font-size: 0.8rem;
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 0.35rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .form-control {
+            width: 100%;
+            padding: 0.7rem 0.9rem;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            font-size: 0.95rem;
+            transition: border-color var(--transition), box-shadow var(--transition);
+            background: var(--surface);
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-light);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .flash {
+            padding: 0.9rem 1.25rem;
+            border-radius: var(--radius-sm);
+            margin-bottom: 1.25rem;
+            font-weight: 500;
+            animation: slideDown 0.3s ease;
+        }
+        .flash.success { background: #e6f7e6; color: #1e7a1e; border-left: 4px solid #2e8b2e; }
+        .flash.danger { background: #fdecea; color: #a12027; border-left: 4px solid #dc3545; }
+        .flash.info { background: #e5f0ff; color: #0a4b9a; border-left: 4px solid #3273dc; }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: var(--text-secondary);
+        }
+        .empty-state svg {
+            width: 100px;
+            height: 100px;
+            stroke: var(--primary-light);
+            margin-bottom: 1.5rem;
+            opacity: 0.8;
+        }
+
+        .filters {
+            background: var(--surface);
+            padding: 1.25rem;
+            border-radius: var(--radius);
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border);
+        }
+        .filter-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            animation: fadeIn 0.2s ease;
+        }
+        .modal-overlay.active {
+            display: flex;
+        }
+        .modal {
+            background: var(--surface);
+            border-radius: var(--radius);
+            width: 90%;
+            max-width: 440px;
+            padding: 2rem;
+            box-shadow: var(--shadow-lg);
+            animation: scaleIn 0.2s ease;
+        }
+        .modal h3 {
+            margin-bottom: 0.75rem;
+            font-weight: 700;
+        }
+        .modal .modal-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+            margin-top: 1.5rem;
+        }
+
+        /* ===== FIX TEXT OVERFLOW ===== */
+        .card p, .card h1, .card h2, .card h3, .card span, .card div,
+        .content p, .content h1, .content h2, .content h3,
+        .empty-state p, .empty-state h2,
+        .modal p, .modal h3 {
+            overflow-wrap: break-word;
+            word-break: break-word;
+            hyphens: auto;
+        }
+        textarea.form-control {
+            white-space: pre-wrap;   /* preserve line breaks but wrap */
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes scaleIn {
+            from { transform: scale(0.95); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .app-layout {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: sticky;
+                top: 0;
+                flex-direction: row;
+                flex-wrap: wrap;
+                justify-content: space-around;
+                padding: 0.5rem;
+            }
+            .sidebar.expanded {
+                width: 100%;
+            }
+            .sidebar nav {
+                flex-direction: row;
+                width: auto;
+            }
+            .content {
+                padding: 1.25rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar" id="sidebar">
+            <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle sidebar">
+                <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+            <nav>
+                <a href="{{ url_for('main.index') }}" class="{{ 'active' if request.endpoint == 'main.index' else '' }}">
+                    <span class="icon">{{ get_sidebar_icon('sidebar_home_icon')|safe }}</span>
+                    <span class="label">Home</span>
+                </a>
+                <a href="{{ url_for('search.search') }}" class="{{ 'active' if request.endpoint == 'search.search' else '' }}">
+                    <span class="icon">{{ get_sidebar_icon('sidebar_search_icon')|safe }}</span>
+                    <span class="label">Search</span>
+                </a>
+                <a href="{{ url_for('trash.trash_view') }}" class="{{ 'active' if request.endpoint == 'trash.trash_view' else '' }}">
+                    <span class="icon">{{ get_sidebar_icon('sidebar_trash_icon')|safe }}</span>
+                    <span class="label">Trash</span>
+                </a>
+                <a href="{{ url_for('settings.settings_view') }}" class="{{ 'active' if request.endpoint == 'settings.settings_view' else '' }}">
+                    <span class="icon">{{ get_sidebar_icon('sidebar_settings_icon')|safe }}</span>
+                    <span class="label">Settings</span>
+                </a>
+                <a href="{{ url_for('memories.add_memory') }}" class="new-memory">
+                    <span class="icon">{{ get_sidebar_icon('sidebar_plus_icon')|safe }}</span>
+                    <span class="label">+ New Memory</span>
+                </a>
+            </nav>
+        </aside>
+        <main class="content">
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+            {% endwith %}
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Global Modal -->
+    <div class="modal-overlay" id="globalModal">
+        <div class="modal" id="globalModalContent"></div>
+    </div>
+
+    <script>
+        // Sidebar toggle
+        const sidebar = document.getElementById('sidebar');
+        const toggleBtn = document.getElementById('sidebarToggle');
+        toggleBtn.addEventListener('click', () => sidebar.classList.toggle('expanded'));
+
+        // Filter checkbox logic
+        document.querySelectorAll('.filter-checkbox').forEach(cb => {
+            const targetId = cb.dataset.target;
+            const target = document.getElementById(targetId);
+            if (target) {
+                target.disabled = !cb.checked;
+                cb.addEventListener('change', () => { target.disabled = !cb.checked; });
+            }
+        });
+
+        // ---------- Custom Modal System ----------
+        const modalOverlay = document.getElementById('globalModal');
+        const modalContent = document.getElementById('globalModalContent');
+
+        function closeModal() {
+            modalOverlay.classList.remove('active');
+        }
+
+        function showConfirm(title, message, onConfirm) {
+            modalContent.innerHTML = `
+                <h3>${title}</h3>
+                <p style="color: var(--text-secondary); margin-bottom: 0.5rem;">${message}</p>
+                <div class="modal-actions">
+                    <button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button>
+                    <button class="btn btn-danger btn-sm" id="confirmBtn">Confirm</button>
+                </div>`;
+            document.getElementById('confirmBtn').addEventListener('click', () => {
+                closeModal();
+                onConfirm();
+            });
+            modalOverlay.classList.add('active');
+        }
+
+        function showEditForm(title, fields, onSubmit) {
+            let formHtml = `<h3>${title}</h3>`;
+            fields.forEach(f => {
+                formHtml += `
+                <div class="form-group">
+                    <label>${f.label}</label>
+                    <input type="${f.type || 'text'}" id="edit_${f.name}" class="form-control" value="${f.value || ''}">
+                </div>`;
+            });
+            formHtml += `
+                <div class="modal-actions">
+                    <button class="btn btn-outline btn-sm" onclick="closeModal()">Cancel</button>
+                    <button class="btn btn-sm" id="saveEditBtn">Save</button>
+                </div>`;
+            modalContent.innerHTML = formHtml;
+            document.getElementById('saveEditBtn').addEventListener('click', () => {
+                const data = {};
+                fields.forEach(f => {
+                    data[f.name] = document.getElementById('edit_' + f.name).value;
+                });
+                closeModal();
+                onSubmit(data);
+            });
+            modalOverlay.classList.add('active');
+        }
+
+        modalOverlay.addEventListener('click', (e) => {
+            if (e.target === modalOverlay) closeModal();
+        });
+    </script>
+</body>
+</html>

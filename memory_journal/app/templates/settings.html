@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1 style="font-weight: 700; margin-bottom: 1.5rem;">Settings</h1>
+
+<div class="grid">
+    <!-- Emotions -->
+    <div class="card">
+        <h2 style="font-weight: 700; margin-bottom: 1rem;">Emotions</h2>
+        <ul style="list-style: none;">
+            {% for emotion in emotions %}
+                <li style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+                    <span>
+                        <span class="badge" style="background: {{ emotion.color }}; margin-right: 0.5rem;">{{ emotion.name }}</span>
+                    </span>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-outline btn-sm" onclick="editEmotion({{ emotion.id }}, '{{ emotion.name }}', '{{ emotion.color }}')">Edit</button>
+                        <button class="btn btn-outline btn-sm btn-danger" onclick="confirmDeleteEmotion({{ emotion.id }}, '{{ emotion.name }}')">Delete</button>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+        <button onclick="document.getElementById('emotionForm').style.display='block'" class="btn btn-sm" style="margin-top: 0.75rem;">Add Emotion</button>
+        <div id="emotionForm" style="display:none; margin-top:1rem;">
+            <form method="POST" action="{{ url_for('settings.add_emotion') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group"><input name="name" placeholder="Name" class="form-control" required></div>
+                <div class="form-group"><input name="color" type="color" value="#CCCCCC" class="form-control" required></div>
+                <div class="form-group"><textarea name="icon_svg" placeholder="Paste raw SVG icon (optional)" class="form-control"></textarea></div>
+                <button class="btn btn-sm">Save Emotion</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Categories -->
+    <div class="card">
+        <h2 style="font-weight: 700; margin-bottom: 1rem;">Categories</h2>
+        <ul style="list-style: none;">
+            {% for category in categories %}
+                <li style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 0; border-bottom: 1px solid var(--border);">
+                    <span>{{ category.name }}</span>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-outline btn-sm" onclick="editCategory({{ category.id }}, '{{ category.name }}', '{{ category.description or '' }}', '{{ category.color or '' }}')">Edit</button>
+                        <button class="btn btn-outline btn-sm btn-danger" onclick="confirmDeleteCategory({{ category.id }}, '{{ category.name }}')">Delete</button>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+        <button onclick="document.getElementById('categoryForm').style.display='block'" class="btn btn-sm" style="margin-top: 0.75rem;">Add Category</button>
+        <div id="categoryForm" style="display:none; margin-top:1rem;">
+            <form method="POST" action="{{ url_for('settings.add_category') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="form-group"><input name="name" placeholder="Name" class="form-control" required></div>
+                <div class="form-group"><input name="description" placeholder="Description (optional)" class="form-control"></div>
+                <div class="form-group"><input name="color" type="color" class="form-control"></div>
+                <div class="form-group"><textarea name="icon_svg" placeholder="Paste raw SVG icon (optional)" class="form-control"></textarea></div>
+                <button class="btn btn-sm">Save Category</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    function editEmotion(id, name, color) {
+        showEditForm('Edit Emotion', [
+            { name: 'name', label: 'Name', value: name },
+            { name: 'color', label: 'Color', type: 'color', value: color }
+        ], (data) => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/emotion/' + id + '/edit';
+            form.innerHTML = '<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">' +
+                '<input name="name" value="' + data.name + '">' +
+                '<input name="color" value="' + data.color + '">';
+            document.body.appendChild(form);
+            form.submit();
+        });
+    }
+
+    function editCategory(id, name, desc, color) {
+        showEditForm('Edit Category', [
+            { name: 'name', label: 'Name', value: name },
+            { name: 'description', label: 'Description', value: desc || '' },
+            { name: 'color', label: 'Color (optional)', type: 'color', value: color || '#000000' }
+        ], (data) => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/category/' + id + '/edit';
+            form.innerHTML = '<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">' +
+                '<input name="name" value="' + data.name + '">' +
+                '<input name="description" value="' + (data.description || '') + '">' +
+                '<input name="color" value="' + data.color + '">';
+            document.body.appendChild(form);
+            form.submit();
+        });
+    }
+
+    function confirmDeleteEmotion(id, name) {
+        showConfirm('Delete Emotion', 'Are you sure you want to delete the emotion "' + name + '"?', () => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/emotion/' + id + '/delete';
+            form.innerHTML = '<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">';
+            document.body.appendChild(form);
+            form.submit();
+        });
+    }
+
+    function confirmDeleteCategory(id, name) {
+        showConfirm('Delete Category', 'Are you sure you want to delete the category "' + name + '"?', () => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/category/' + id + '/delete';
+            form.innerHTML = '<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">';
+            document.body.appendChild(form);
+            form.submit();
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Home – Memory Journal{% endblock %}
+{% block content %}
+<div style="margin-bottom: 2rem;">
+    <h1 style="font-weight: 700; font-size: 2rem; margin-bottom: 0.25rem;">Welcome back</h1>
+    <p style="color: var(--text-secondary);">Here's a glimpse of your memories</p>
+</div>
+
+<div class="grid">
+    <div class="card stat-card"><h3>{{ total }}</h3><p>Total Memories</p></div>
+    <div class="card stat-card"><h3>{{ favorites }}</h3><p>Favorites</p></div>
+    <div class="card stat-card"><h3>{{ emotion_count }}</h3><p>Emotions</p></div>
+    <div class="card stat-card"><h3>{{ category_count }}</h3><p>Categories</p></div>
+</div>
+
+{% if recent %}
+    <h2 style="margin-top: 2.5rem; margin-bottom: 1rem;">Recent Memories</h2>
+    <div class="grid">
+        {% for memory in recent %}
+            {% include 'memory_card.html' %}
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        <h2>No memories yet</h2>
+        <p style="margin-bottom: 1.5rem;">Start preserving your unforgettable moments.</p>
+        <a href="{{ url_for('memories.add_memory') }}" class="btn">Create First Memory</a>
+    </div>
+{% endif %}
+{% endblock %}

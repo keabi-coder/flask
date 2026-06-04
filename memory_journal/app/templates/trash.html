@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Trash{% endblock %}
+{% block content %}
+<h1 style="font-weight: 700; margin-bottom: 1.5rem;">Trash</h1>
+
+{% if memories %}
+    <div class="grid">
+        {% for memory in memories %}
+            <div class="card">
+                <h3 style="font-weight: 600;">{{ memory.title }}</h3>
+                <p style="color: var(--text-secondary); font-size: 0.9rem;">{{ memory.date.strftime('%B %d, %Y') }}</p>
+                <div style="margin-top: 1rem; display: flex; gap: 0.5rem;">
+                    <form method="POST" action="{{ url_for('trash.restore_memory', id=memory.id) }}" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button class="btn btn-sm btn-outline">Restore</button>
+                    </form>
+                    <button class="btn btn-sm btn-danger" onclick="confirmDeletePermanent({{ memory.id }}, '{{ memory.title|escape }}')">Delete Forever</button>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="empty-state">
+        <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        <h2>Trash is empty</h2>
+        <p>Memories you delete will appear here.</p>
+    </div>
+{% endif %}
+
+<script>
+    function confirmDeletePermanent(id, title) {
+        showConfirm('Permanently Delete', 'Are you sure you want to permanently delete "' + title + '"? This cannot be undone.', () => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/memory/' + id + '/delete-permanent';
+            form.innerHTML = '<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">';
+            document.body.appendChild(form);
+            form.submit();
+        });
+    }
+</script>
+{% endblock %}

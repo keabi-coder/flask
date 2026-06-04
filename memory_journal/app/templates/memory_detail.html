@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+{% block title %}{{ memory.title }}{% endblock %}
+{% block content %}
+<div style="max-width: 700px; margin: 0 auto;">
+    <h1 style="font-weight: 700; margin-bottom: 1rem;">{{ memory.title }}</h1>
+    <div class="card">
+        <div class="meta" style="margin-bottom: 1rem;">
+            <span>{{ memory.date.strftime('%B %d, %Y') }}</span>
+            {% if memory.emotion %}
+            <span class="badge" style="background: {{ memory.emotion.color }};">
+                {{ memory.emotion.name }}
+            </span>
+            {% endif %}
+            {% if memory.category %}
+            <span class="badge" style="background: {{ memory.category.color or '#888' }};">
+                {{ memory.category.name }}
+            </span>
+            {% endif %}
+            {% if memory.favorite %}<span style="color: #f5c542;">⭐ Favorited</span>{% endif %}
+        </div>
+        {% if memory.description %}
+        <p style="white-space: pre-wrap; color: var(--text-secondary);">{{ memory.description }}</p>
+        {% endif %}
+        <div style="margin-top: 1.5rem; display: flex; gap: 0.5rem;">
+            <a href="{{ url_for('memories.edit_memory', id=memory.id) }}" class="btn">Edit</a>
+            <button class="btn btn-outline" onclick="toggleFavorite({{ memory.id }})">
+                {% if memory.favorite %}Unfavorite{% else %}Favorite{% endif %}
+            </button>
+            <button class="btn btn-outline btn-danger" onclick="confirmTrash({{ memory.id }}, '{{ memory.title|escape }}')">Move to Trash</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleFavorite(id) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = '/memory/' + id + '/toggle-favorite';
+        form.innerHTML = '<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">';
+        document.body.appendChild(form);
+        form.submit();
+    }
+    function confirmTrash(id, title) {
+        showConfirm('Move to Trash', 'Are you sure you want to move "' + title + '" to trash?', () => {
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = '/memory/' + id + '/trash';
+            form.innerHTML = '<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">';
+            document.body.appendChild(form);
+            form.submit();
+        });
+    }
+</script>
+{% endblock %}
